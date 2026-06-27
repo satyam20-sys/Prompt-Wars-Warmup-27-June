@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BitePlan AI - Personal Cooking To-Do List & Meal Planner</title>
+    <meta name="description" content="Generate an interactive, budget-aware personal cooking plan and grocery list based on your day's schedule.">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <div class="logo-container">
+            <span class="logo-icon">🍳</span>
+            <h1 class="logo-text">BitePlan AI</h1>
+        </div>
+        <button id="themeToggle" class="theme-toggle-btn" aria-label="Toggle theme" title="Toggle Theme">
+            🌓
+        </button>
+    </header>
+
+    <main>
+        <!-- Configuration Sidebar -->
+        <aside class="glass-card sidebar">
+            <h2 class="section-title"><span class="accent">⚡</span> Day Setup</h2>
+            
+            <!-- API Configuration -->
+            <div class="api-key-panel">
+                <div class="api-key-header">
+                    <span>Gemini API Integration</span>
+                    <span id="apiStatus" class="api-status-badge unset">Demo Mode</span>
+                </div>
+                <input type="password" id="apiKeyInput" class="input-field" placeholder="Enter Gemini API Key (Optional)">
+            </div>
+
+            <!-- Form parameters -->
+            <form id="setupForm" onsubmit="event.preventDefault();">
+                <div class="form-group">
+                    <label class="form-label" for="dayType">Day Structure</label>
+                    <div class="options-grid" id="dayTypeGroup">
+                        <div class="option-chip selected" data-value="busy">🏃‍♂️ Busy Workday</div>
+                        <div class="option-chip" data-value="active">🏋️‍♀️ Active/Sports</div>
+                        <div class="option-chip" data-value="relaxed">🧘‍♂️ Relaxed Day</div>
+                        <div class="option-chip" data-value="wfh">💻 Remote/WFH</div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="dietPreference">Dietary Preference</label>
+                    <select id="dietPreference" class="input-field">
+                        <option value="none">No Restrictions</option>
+                        <option value="vegan">Vegan</option>
+                        <option value="vegetarian">Vegetarian</option>
+                        <option value="keto">Keto</option>
+                        <option value="gluten-free">Gluten-Free</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="cookLevel">Cooking Level</label>
+                    <select id="cookLevel" class="input-field">
+                        <option value="beginner">Beginner (Fast/Simple)</option>
+                        <option value="intermediate" selected>Intermediate</option>
+                        <option value="advanced">Advanced (Gourmet)</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="budgetInput">Daily Budget ($)</label>
+                    <input type="number" id="budgetInput" class="input-field" value="25" min="5" max="200">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="servingInput">Serving Size (People)</label>
+                    <input type="number" id="servingInput" class="input-field" value="2" min="1" max="10">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Available Equipment</label>
+                    <div class="options-grid" id="equipmentGroup">
+                        <div class="option-chip selected" data-value="stove">🔥 Stove</div>
+                        <div class="option-chip selected" data-value="oven">🍞 Oven</div>
+                        <div class="option-chip" data-value="airfryer">🌪️ Air Fryer</div>
+                        <div class="option-chip" data-value="microwave">📻 Microwave</div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label" for="customContext">Special Requests / Fridge Items</label>
+                    <textarea id="customContext" class="input-field" rows="3" placeholder="E.g., I have spinach and eggs. No mushrooms please."></textarea>
+                </div>
+
+                <button type="button" id="btnGenerate" class="btn-generate">
+                    <span>✨ Generate Smart Plan</span>
+                </button>
+            </form>
+        </aside>
+
+        <!-- Dynamic Content Section -->
+        <section class="content-area">
+            
+            <!-- Welcome state -->
+            <div id="welcomeScreen" class="glass-card welcome-screen">
+                <div class="welcome-icon">🍲</div>
+                <h2>Your Kitchen Assistant Awaits</h2>
+                <p>Set up your day schedule, budget, and dietary preferences on the left. We'll generate a personalized meal plan, interactive to-do list, substitutions, and budget feasibility checker.</p>
+                <button type="button" id="btnQuickStart" class="btn-generate" style="max-width: 250px;">
+                    ⚡ Quick Demo Start
+                </button>
+            </div>
+
+            <!-- Loading State -->
+            <div id="loadingScreen" class="glass-card loading-screen" style="display: none;">
+                <div class="spinner"></div>
+                <h3 style="font-family: var(--font-heading); margin-bottom: 0.5rem;">Crafting Your Kitchen Plan</h3>
+                <p id="loadingStatusText" style="color: var(--text-secondary); font-size: 0.9rem;">Consulting recipes...</p>
+            </div>
+
+            <!-- Dashboard Results State -->
+            <div id="dashboardResults" class="dashboard-grid" style="display: none;">
+                
+                <!-- Budget Feasibility Section -->
+                <div class="glass-card col-12 budget-status-card">
+                    <div class="budget-stats">
+                        <h3 class="section-title" style="margin-bottom: 0.25rem;"><span class="accent">💰</span> Budget Feasibility</h3>
+                        <div class="budget-progress-bar-container">
+                            <div id="budgetProgressBar" class="budget-progress-bar"></div>
+                        </div>
+                        <div class="budget-indicator-text">
+                            <span id="budgetSpentLabel">Total Cost: $0.00</span>
+                            <span id="budgetLimitLabel">Limit: $0.00</span>
+                        </div>
+                        <div id="budgetWarningBox" class="budget-warning-box" style="display: none;">
+                            <span>⚠️</span>
+                            <span id="budgetWarningMessage">Your plan fits perfectly within your budget!</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Meal Plan Timeline -->
+                <div class="glass-card col-6">
+                    <h3 class="section-title"><span class="accent">📅</span> Daily Meal Plan</h3>
+                    <div class="timeline" id="mealTimeline">
+                        <!-- Loaded dynamically -->
+                    </div>
+                </div>
+
+                <!-- Interactive To-Do List -->
+                <div class="glass-card col-6">
+                    <h3 class="section-title"><span class="accent">✅</span> Cooking To-Do List</h3>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem;">
+                        Steps aligned to your schedule. Use the timer badge to track active cooking tasks.
+                    </p>
+                    <div class="todo-list" id="todoList">
+                        <!-- Loaded dynamically -->
+                    </div>
+                </div>
+
+                <!-- Smart Grocery List -->
+                <div class="glass-card col-6">
+                    <h3 class="section-title"><span class="accent">🛒</span> Smart Grocery List</h3>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem;">
+                        Check off items as you buy them or find them in your pantry.
+                    </p>
+                    <div class="grocery-list" id="groceryList">
+                        <!-- Loaded dynamically -->
+                    </div>
+                </div>
+
+                <!-- Substitutions & Alternatives -->
+                <div class="glass-card col-6">
+                    <h3 class="section-title"><span class="accent">🔄</span> Budget & Allergy Substitutions</h3>
+                    <div class="substitutes-container">
+                        <table class="subs-table">
+                            <thead>
+                                <tr>
+                                    <th>Ingredient</th>
+                                    <th>Alternative</th>
+                                    <th>Reason / Savings</th>
+                                </tr>
+                            </thead>
+                            <tbody id="substitutionsBody">
+                                <!-- Loaded dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <!-- Sound Control Element for Timer completion (Uses synth audio context if permission allowed) -->
+    <div class="timer-sound-control">
+        <audio id="alarmSound" src="https://assets.mixkit.co/active_storage/sfx/911/911-84.wav" preload="auto"></audio>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
